@@ -313,7 +313,12 @@
   .focus-foot b { font-family: var(--f-mono); font-size: 15px; font-weight: 600; color: var(--ink); margin-left: 6px; font-variant-numeric: tabular-nums; }
 
   /* ── 멀티작업 ─────────────────── */
-  .multi-add { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-bottom: 6px; }
+  .multi-add { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,150px) auto; gap: 8px; margin-bottom: 6px; }
+  @media (max-width: 520px) {
+    .multi-add { grid-template-columns: minmax(0,1fr) auto; }
+    .multi-add #multiClient { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .multi-client { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
   .multi-list { list-style: none; display: grid; }
   .multi-item {
     display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 10px; align-items: center;
@@ -357,6 +362,35 @@
   .log-text.goal { --c: var(--accent); font-weight: 600; }
   .log-text.ext { --c: var(--ok); }
   .log-empty { color: var(--ink-3); font-size: 13px; text-align: center; padding: 18px 0; }
+
+  /* ── 거래처 입력 ───────────────── */
+  .client-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px; margin-top: 8px; }
+  .client-row label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .client-row .field { padding: 6px 10px; font-size: 13px; }
+  .client-row .field:disabled { background: transparent; border-color: transparent; padding-left: 0; opacity: 1; cursor: default; }
+
+  /* ── 오늘 요약 ─────────────────── */
+  .sum-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 520px) { .sum-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .stat { background: var(--sheet-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; min-width: 0; }
+  .stat-label { font-size: 11px; color: var(--ink-3); font-weight: 600; }
+  .stat-value { font-family: var(--f-mono); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat-sub { font-size: 11px; color: var(--ink-3); margin-top: 1px; overflow-wrap: anywhere; }
+  .stat.warn .stat-value { color: var(--seal); }
+
+  /* ── 거래처별 시간 ─────────────── */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { background: transparent; border: none; font-size: 12px; padding: 3px 9px; color: var(--ink-2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  .ct { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ct th, .ct td { padding: 7px 8px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ct th { font-size: 11px; color: var(--ink-3); font-weight: 600; border-top: none; }
+  .ct td { font-family: var(--f-mono); }
+  .ct th:first-child, .ct td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; font-family: var(--f-body); }
+  .ct tfoot td { font-weight: 700; border-top: 1px solid var(--line-2); }
+  .table-note { font-size: 11px; color: var(--ink-3); margin-top: 8px; line-height: 1.6; }
 
   /* ── 팝업 ──────────────────────── */
   .overlay {
@@ -561,6 +595,11 @@
     <article class="panel focus-panel" id="focusPanel" data-mode="idle">
       <label class="task-label" for="taskInput">집중할 업무</label>
       <input type="text" class="task-input" id="taskInput" placeholder="지금 집중할 업무를 적거나 할 일에서 골라주세요" maxlength="50">
+      <div class="client-row">
+        <label for="clientInput">거래처</label>
+        <input class="field" id="clientInput" type="text" list="clientOptions" placeholder="선택 · 적으면 거래처별 시간에 집계" maxlength="30" autocomplete="off">
+      </div>
+      <datalist id="clientOptions"></datalist>
 
       <div class="timer-section">
         <div class="timer-label" id="timerLabel">대기 중</div>
@@ -595,13 +634,22 @@
       </div>
     </article>
 
+    <article class="panel" id="sumPanel">
+      <div class="sec-head">
+        <h2>오늘 요약</h2>
+        <span class="count" id="sumDate"></span>
+      </div>
+      <div class="sum-grid" id="sumGrid"></div>
+    </article>
+
     <article class="panel" id="multiPanel">
       <div class="sec-head">
         <h2>멀티작업 <span class="sub">동시에 굴러가는 일</span></h2>
         <span class="count">합계 <span id="multiTotal">00:00:00</span></span>
       </div>
       <div class="multi-add">
-        <input class="field" id="multiInput" type="text" placeholder="예: 홍길동 상속세 자료 요청 대기, 법인 결산 출력" maxlength="60">
+        <input class="field" id="multiInput" type="text" placeholder="예: 상속세 자료 요청 대기, 결산 출력" maxlength="60">
+        <input class="field" id="multiClient" type="text" list="clientOptions" placeholder="거래처 (선택)" maxlength="30" autocomplete="off">
         <button class="mini-btn solid" type="button" onclick="addMultiFromInput()">시작</button>
       </div>
       <ul class="multi-list" id="multiList"></ul>
@@ -622,6 +670,19 @@
       <ul class="log-list" id="logList">
         <li class="log-empty">업무 기록이 여기에 쌓입니다</li>
       </ul>
+    </article>
+
+    <article class="panel" id="clientPanel">
+      <div class="sec-head">
+        <h2>거래처별 시간 <span class="sub">이 컴퓨터에만 저장</span></h2>
+        <div class="sec-actions">
+          <div class="seg" id="clientRange">
+            <button type="button" data-r="this" class="on">이번 달</button><button type="button" data-r="last">지난 달</button><button type="button" data-r="year">올해</button>
+          </div>
+          <button class="mini-btn" type="button" onclick="downloadClientCSV()">CSV 저장</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="clientTable"></div>
     </article>
   </section>
 </main>
@@ -645,6 +706,7 @@
     <div class="popup-kicker">돌발업무</div>
     <p class="popup-question">어떤 돌발업무인가요?</p>
     <input type="text" class="field popup-input" id="errandInput" placeholder="예: 거래처 전화, 세금계산서 발행" maxlength="60">
+    <input type="text" class="field popup-input" id="errandClientInput" list="clientOptions" placeholder="거래처 (선택)" maxlength="30" autocomplete="off">
     <div class="popup-buttons">
       <button class="popup-btn errand-start" type="button" onclick="confirmErrand()">돌발업무 시작</button>
       <button class="popup-btn neutral" type="button" onclick="cancelErrand()">취소</button>
@@ -656,13 +718,14 @@
 <div class="overlay" id="reviewOverlay">
   <div class="popup">
     <div class="popup-kicker">검토</div>
-    <p class="popup-question" style="margin-bottom:6px;">끝내기 전에 검토해요</p>
+    <p class="popup-question" id="reviewQuestion" style="margin-bottom:6px;">끝내기 전에 검토해요</p>
     <div class="review-progress">완료 <span id="reviewDone">0</span> / <span id="reviewTotal">0</span></div>
     <div class="review-checklist" id="reviewChecklist"></div>
     <div class="popup-buttons">
       <button class="popup-btn finish" id="finishBtn" type="button" onclick="finishSession()" disabled>검토 완료 · 종료</button>
       <button class="popup-btn neutral" type="button" onclick="skipReview()">그냥 종료</button>
     </div>
+    <div class="login-switch"><button class="link-btn" type="button" onclick="closeReview()">취소하고 계속하기</button></div>
   </div>
 </div>
 
@@ -711,6 +774,7 @@
   let nextCheckin = INTERVAL;
   let ticker = null;
   let currentErrandName = '';
+  let currentErrandClient = '';
 
   const TOTAL_KEY = 'total_focus_seconds';
   const TOTAL_DATE_KEY = 'total_focus_date';
@@ -768,21 +832,42 @@
     ['사랑은 참고 기다립니다. 사랑은 친절합니다. 사랑은 시기하지 않고 뽐내지 않으며 교만하지 않습니다.', '1코린토 13,4'],
   ];
 
-  // 주요 신고기한 [월(0=매월), 일, 이름] — 주말이면 다음 월요일, 공휴일은 반영하지 않음
+  // 주요 신고기한 [월(0=매월), 일(31=말일), 이름]
+  // 기한이 토·일·공휴일·근로자의 날이면 다음 영업일 (국세기본법 제5조)
   const DEADLINES = [
     [0, 10, '원천세 신고·납부'],
+    [0, 31, '간이지급명세서(사업·인적용역)·일용근로 지급명세서'],
+    [1, 10, '원천세 반기납부 (하반기분)'],
     [1, 25, '부가세 2기 확정신고'],
+    [1, 31, '근로소득 간이지급명세서 (하반기)'],
     [2, 10, '면세사업자 사업장현황신고'],
-    [3, 10, '지급명세서 제출'],
+    [2, 31, '이자·배당·기타소득 지급명세서'],
+    [3, 10, '근로·퇴직·사업소득 지급명세서'],
     [3, 31, '법인세 신고 (12월 결산)'],
-    [4, 25, '부가세 1기 예정신고 (법인)'],
+    [4, 25, '부가세 1기 예정신고 (법인)·예정고지 납부'],
+    [4, 30, '법인세 신고 (성실신고확인)'],
     [5, 31, '종합소득세 신고'],
     [6, 30, '종합소득세 신고 (성실신고확인)'],
+    [7, 10, '원천세 반기납부 (상반기분)'],
     [7, 25, '부가세 1기 확정신고'],
+    [7, 31, '근로소득 간이지급명세서 (상반기)'],
     [8, 31, '법인세 중간예납'],
-    [10, 25, '부가세 2기 예정신고 (법인)'],
+    [10, 25, '부가세 2기 예정신고 (법인)·예정고지 납부'],
     [11, 30, '종합소득세 중간예납'],
   ];
+
+  // 공휴일 (대체공휴일·선거일 포함). 매년 연말에 다음 해 목록을 추가해야 함
+  const HOLIDAY_LAST_YEAR = 2027;
+  const HOLIDAYS = new Set([
+    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-05', '2026-05-25',
+    '2026-06-03', '2026-08-17', '2026-09-24', '2026-09-25', '2026-10-05', '2026-10-09', '2026-12-25',
+    '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-05', '2027-05-13', '2027-08-16',
+    '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27',
+  ]);
+  function isOffDay(d) {
+    const k = isoDate(d);
+    return d.getDay() === 0 || d.getDay() === 6 || HOLIDAYS.has(k) || k.slice(5) === '05-01';
+  }
 
   // ══ 유틸 ══════════════════════════════════════════
   const $ = id => document.getElementById(id);
@@ -853,7 +938,7 @@
         if (mon !== 0 && mon !== m + 1) return;
         const last = new Date(y, m + 1, 0).getDate();
         const d = new Date(y, m, Math.min(day, last));
-        while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+        while (isOffDay(d)) d.setDate(d.getDate() + 1);
         if (d >= today) out.push({ date: d, name });
       });
     }
@@ -862,19 +947,22 @@
   }
 
   function renderDeadline() {
-    const list = upcomingDeadlines(4);
+    const list = upcomingDeadlines(8);
     const chip = $('deadlineChip');
     if (!list.length) return;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const first = list[0];
+    const sameDay = list.filter(x => +x.date === +first.date).length;
     const dd = Math.round((first.date - today) / 86400000);
     const label = d => `${d.getMonth()+1}.${pad(d.getDate())}(${WEEK[d.getDay()]})`;
     chip.innerHTML = '';
     chip.append('다음 신고기한 ');
-    chip.append(el('b', '', `${label(first.date)} ${first.name}`));
+    chip.append(el('b', '', `${label(first.date)} ${first.name}${sameDay > 1 ? ` 외 ${sameDay - 1}건` : ''}`));
     chip.append(el('span', 'dday', dd === 0 ? 'D-DAY' : `D-${dd}`));
     chip.classList.toggle('soon', dd <= 3);
-    chip.title = list.map(x => `${label(x.date)} ${x.name}`).join('\n') + '\n(주말은 다음 월요일로 계산 · 공휴일 미반영)';
+    const stale = list.some(x => x.date.getFullYear() > HOLIDAY_LAST_YEAR);
+    chip.title = list.map(x => `${label(x.date)} ${x.name}`).join('\n')
+      + `\n(토·일·공휴일·근로자의 날이면 다음 영업일 · 공휴일은 ${HOLIDAY_LAST_YEAR}년까지 반영${stale ? ' — 공휴일 목록 갱신 필요' : ''})`;
   }
 
   // ══ 오늘의 말씀 ════════════════════════════════════
@@ -959,6 +1047,10 @@
     renderVerse();
     initMemo();
     loadMulti();
+    restoreSession();
+    refreshClientOptions();
+    renderDaySummary();
+    renderClientReport();
     loadTodoist();
   }
 
@@ -970,6 +1062,8 @@
     renderVerse();
     initMemo();
     renderMulti();
+    renderDaySummary();
+    renderClientReport();
     updateUI();
     try {
       const saved = JSON.parse(localStorage.getItem('auth_user'));
@@ -1092,6 +1186,8 @@
     processedTodos = [];
     multiTasks = []; renderMulti();
     $('todoistList').innerHTML = '';
+    $('taskInput').value = ''; $('clientInput').value = '';
+    renderDaySummary(); renderClientReport(); refreshClientOptions();
     updateUI();
   }
 
@@ -1422,16 +1518,54 @@
   let multiTasks = [];
   function multiKey() { return userKey('multi_tasks'); }
   function saveMulti() { if (authUser.username) saveJSON(multiKey(), multiTasks); }
-  function loadMulti() { multiTasks = loadJSON(multiKey(), []); renderMulti(); }
+  function loadMulti() { multiTasks = loadJSON(multiKey(), []); renderMulti(); capStaleMulti(); }
   function multiElapsed(t) { return t.acc + (t.status === 'run' && t.startedAt ? Math.floor((Date.now() - t.startedAt) / 1000) : 0); }
+
+  // ── 마지막 활동 시각 (근무일별) — 밤새 돌아간 멀티작업을 끊는 기준 ──
+  function actKey() { return userKey('activity'); }
+  let actSavedAt = 0;
+  function touchActivity() {
+    if (!authUser.username) return;
+    const now = Date.now();
+    if (now - actSavedAt < 30000) return;
+    actSavedAt = now;
+    const a = loadJSON(actKey(), {});
+    a[workDateKey()] = now;
+    const keys = Object.keys(a).sort();
+    while (keys.length > 7) delete a[keys.shift()];
+    saveJSON(actKey(), a);
+  }
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, touchActivity, { passive: true }));
+  function workDateOf(ts) { return isoDate(new Date(ts - 3 * 3600 * 1000)); }
+
+  // 지난 근무일부터 '진행' 중인 멀티작업은 그날 마지막 활동 시각까지만 세고 '대기'로 돌림
+  function capStaleMulti() {
+    if (!authUser.username) return;
+    const today = workDateKey();
+    const stale = multiTasks.filter(t => t.status === 'run' && t.startedAt && workDateOf(t.startedAt) < today);
+    if (!stale.length) return;
+    const act = loadJSON(actKey(), {});
+    stale.forEach(t => {
+      const from = workDateOf(t.startedAt);
+      const last = Math.max(0, ...Object.entries(act).filter(([d]) => d >= from && d < today).map(([, ts]) => ts));
+      const stop = Math.max(t.startedAt, last);
+      t.acc += Math.floor((stop - t.startedAt) / 1000);
+      t.startedAt = null; t.status = 'hold';
+      const s = new Date(stop);
+      addLog('multi', `⏸ 멀티작업 자동 대기: ${t.name} — ${s.getMonth()+1}.${pad(s.getDate())} ${pad(s.getHours())}:${pad(s.getMinutes())}(마지막 활동)까지만 계산`);
+    });
+    saveMulti(); renderMulti();
+    toast(`지난 근무일에 진행 중이던 멀티작업 ${stale.length}건을 대기로 돌렸어요`);
+  }
 
   function addMultiFromInput() {
     const inp = $('multiInput');
     const name = inp.value.trim();
     if (!name) { inp.focus(); return; }
     if (!authUser.username) return;
-    multiTasks.unshift({ id: String(Date.now()), name, status: 'run', acc: 0, startedAt: Date.now() });
-    inp.value = '';
+    const client = $('multiClient').value.trim();
+    multiTasks.unshift({ id: String(Date.now()), name, client, status: 'run', acc: 0, startedAt: Date.now() });
+    inp.value = ''; $('multiClient').value = '';
     saveMulti(); renderMulti();
     addLog('multi', `🔀 멀티작업 시작: ${name}`);
   }
@@ -1446,11 +1580,33 @@
     }
     saveMulti(); renderMulti();
   }
-  function doneMulti(id) {
-    const t = multiTasks.find(x => x.id === id); if (!t) return;
-    t.acc = multiElapsed(t); t.startedAt = null; t.status = 'done';
-    addLog('multi', `✔ 멀티작업 완료: ${t.name} — ${Math.floor(t.acc/60)}분`);
+  function doneMulti(id, reviewed) {
+    const t = multiTasks.find(x => x.id === id); if (!t || t.status === 'done') return;
+    t.acc = multiElapsed(t); t.startedAt = null; t.status = 'done'; t.reviewed = !!reviewed;
+    addLog('multi', `✔ 멀티작업 완료 ${reviewed ? '(검토완료)' : '(검토생략)'}: ${t.name} — ${Math.floor(t.acc/60)}분`);
+    addRecord('multi', t.client, t.name, t.acc);
+    bumpDay({ [reviewed ? 'revDone' : 'revSkip']: 1 });
     saveMulti(); renderMulti();
+  }
+
+  // 멀티작업 종료 전 검토 (집중 타이머 상태와 무관하게 동작)
+  const MULTI_REVIEW_ITEMS = [
+    '오류나 빠진 항목은 없나요?',
+    '숫자/금액이 정확한가요?',
+    '저장·전송·제출을 했나요?',
+    '회신 대기나 후속 조치가 남아 있으면 메모해뒀나요?'
+  ];
+  function showMultiReview(id) {
+    const t = multiTasks.find(x => x.id === id); if (!t) return;
+    buildChecklist(MULTI_REVIEW_ITEMS);
+    $('reviewOverlay').querySelector('.popup-kicker').textContent = '멀티작업 검토';
+    $('reviewQuestion').textContent = `「${t.name}」 끝내기 전에 검토해요`;
+    $('finishBtn').textContent = '검토 완료 · 종료';
+    $('finishBtn').onclick = () => { closeReview(); addLog('review', `🔍 멀티작업 검토 완료: ${t.name}`); doneMulti(id, true); };
+    const skip = document.querySelector('#reviewOverlay .popup-btn.neutral');
+    skip.textContent = '그냥 종료';
+    skip.onclick = () => { closeReview(); doneMulti(id, false); };
+    $('reviewOverlay').classList.add('show');
   }
   function delMulti(id) { multiTasks = multiTasks.filter(x => x.id !== id); saveMulti(); renderMulti(); }
   function clearDoneMulti() { multiTasks = multiTasks.filter(x => x.status !== 'done'); saveMulti(); renderMulti(); }
@@ -1465,13 +1621,15 @@
     [...multiTasks].sort((a, b) => order[a.status] - order[b.status]).forEach(t => {
       const li = el('li', 'multi-item ' + t.status);
       li.appendChild(el('span', 'chip ' + t.status, { run: '진행', hold: '대기', done: '완료' }[t.status]));
-      li.appendChild(el('span', 'multi-name', t.name));
+      const nm = el('span', 'multi-name', t.name);
+      if (t.client) nm.appendChild(el('span', 'multi-client', t.client));
+      li.appendChild(nm);
       const time = el('span', 'multi-time', fmt(multiElapsed(t)));
       time.dataset.id = t.id;
       li.appendChild(time);
       const acts = el('div', 'multi-acts');
       if (t.status !== 'done') {
-        acts.append(miniBtn(t.status === 'run' ? '대기' : '재개', () => toggleMulti(t.id)), miniBtn('완료', () => doneMulti(t.id)));
+        acts.append(miniBtn(t.status === 'run' ? '대기' : '재개', () => toggleMulti(t.id)), miniBtn('검토 후 완료', () => showMultiReview(t.id)));
       }
       acts.append(miniBtn('✕', () => delMulti(t.id), 'danger'));
       li.appendChild(acts);
@@ -1492,6 +1650,218 @@
   }
   setInterval(() => { if (multiTasks.some(t => t.status === 'run')) updateMultiTimes(); }, 1000);
   $('multiInput').addEventListener('keydown', e => { if (e.key === 'Enter') addMultiFromInput(); });
+  $('multiClient').addEventListener('keydown', e => { if (e.key === 'Enter') addMultiFromInput(); });
+
+  // ══ 거래처별 시간 (이 컴퓨터에만 저장 · 시트로 보내지 않음) ══
+  function recordsKey() { return userKey('time_records'); }
+  function loadRecords() { return loadJSON(recordsKey(), []); }
+  function addRecord(kind, client, task, seconds, date) {
+    if (!authUser.username || !(seconds > 0)) return;
+    const recs = loadRecords();
+    recs.push({ date: date || workDateKey(), client: String(client || '').trim(), kind, task: task || '', sec: Math.floor(seconds) });
+    const keepFrom = `${new Date().getFullYear() - 1}-01-01`;   // 작년 1월부터 보관
+    saveJSON(recordsKey(), recs.filter(r => r.date >= keepFrom));
+    refreshClientOptions();
+    renderClientReport();
+  }
+  function refreshClientOptions() {
+    const seen = new Set();
+    const names = [];
+    const push = c => { c = String(c || '').trim(); if (c && !seen.has(c)) { seen.add(c); names.push(c); } };
+    multiTasks.forEach(t => push(t.client));
+    loadRecords().slice().reverse().forEach(r => push(r.client));
+    const dl = $('clientOptions');
+    dl.innerHTML = '';
+    names.slice(0, 200).forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  }
+
+  let clientRange = 'this';
+  function rangeBounds(r) {
+    const d = new Date(Date.now() - 3 * 3600 * 1000);
+    const y = d.getFullYear(), m = d.getMonth();
+    if (r === 'last') { const s = new Date(y, m - 1, 1); return [isoDate(s), isoDate(new Date(y, m, 0)), `${s.getFullYear()}년${s.getMonth()+1}월`]; }
+    if (r === 'year') return [`${y}-01-01`, `${y}-12-31`, `${y}년`];
+    return [isoDate(new Date(y, m, 1)), isoDate(new Date(y, m + 1, 0)), `${y}년${m+1}월`];
+  }
+  function recordsInRange() {
+    const [s, e] = rangeBounds(clientRange);
+    return loadRecords().filter(r => r.date >= s && r.date <= e);
+  }
+  function fmtHM(s) { const m = Math.floor(Math.max(0, s) / 60); return `${Math.floor(m/60)}:${pad(m%60)}`; }
+
+  function renderClientReport() {
+    const box = $('clientTable');
+    box.innerHTML = '';
+    const recs = authUser.username ? recordsInRange() : [];
+    if (!recs.length) {
+      box.appendChild(el('p', 'empty', '이 기간에 끝낸 작업이 없어요. 집중 업무·돌발업무·멀티작업에 거래처를 적고 끝내면 여기에 시간이 쌓입니다.'));
+      return;
+    }
+    const by = {};
+    recs.forEach(r => {
+      const k = r.client || '(미지정)';
+      const o = by[k] || (by[k] = { focus: 0, errand: 0, multi: 0, n: 0 });
+      o[r.kind] = (o[r.kind] || 0) + r.sec; o.n++;
+    });
+    const rows = Object.entries(by).map(([k, o]) => ({ k, ...o, total: o.focus + o.errand + o.multi }))
+      .sort((a, b) => (a.k === '(미지정)') - (b.k === '(미지정)') || b.total - a.total);
+    const sum = { focus: 0, errand: 0, multi: 0, total: 0, n: 0 };
+    const t = el('table', 'ct');
+    t.innerHTML = '<thead><tr><th>거래처</th><th>집중</th><th>돌발</th><th>멀티</th><th>합계</th><th>건수</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    const row = (cells, parent) => { const tr = document.createElement('tr'); cells.forEach(v => tr.appendChild(el('td', '', String(v)))); parent.appendChild(tr); };
+    rows.forEach(r => {
+      row([r.k, fmtHM(r.focus), fmtHM(r.errand), fmtHM(r.multi), fmtHM(r.total), r.n], tb);
+      ['focus', 'errand', 'multi', 'total', 'n'].forEach(f => sum[f] += r[f]);
+    });
+    t.appendChild(tb);
+    const tf = document.createElement('tfoot');
+    row(['합계', fmtHM(sum.focus), fmtHM(sum.errand), fmtHM(sum.multi), fmtHM(sum.total), sum.n], tf);
+    t.appendChild(tf);
+    box.appendChild(t);
+    box.appendChild(el('p', 'table-note', '시:분 단위 · 끝낸 작업만 집계합니다. 멀티작업은 \'진행\' 상태였던 시간이라 집중 시간과 겹칠 수 있어요.'));
+  }
+
+  $('clientRange').addEventListener('click', e => {
+    const b = e.target.closest('button[data-r]'); if (!b) return;
+    clientRange = b.dataset.r;
+    $('clientRange').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    renderClientReport();
+  });
+
+  function downloadClientCSV() {
+    const recs = recordsInRange();
+    if (!recs.length) { toast('저장할 기록이 없어요'); return; }
+    const label = rangeBounds(clientRange)[2];
+    const kindName = { focus: '집중', errand: '돌발', multi: '멀티' };
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [['날짜', '거래처', '구분', '업무', '분'].map(q).join(',')];
+    recs.forEach(r => lines.push([r.date, r.client || '(미지정)', kindName[r.kind] || r.kind, r.task, Math.round(r.sec / 60)].map(q).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `거래처별시간_${label}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ══ 오늘 요약 ═════════════════════════════════════
+  function dayKey() { return userKey('day_' + workDateKey()); }
+  function getDay() {
+    return Object.assign({ sessions: 0, errandN: 0, errandSec: 0, mealSec: 0, meetingSec: 0, restSec: 0, ok: 0, distract: 0, revDone: 0, revSkip: 0 },
+      loadJSON(dayKey(), {}));
+  }
+  function bumpDay(changes) {
+    if (!authUser.username) return;
+    const d = getDay();
+    for (const k in changes) d[k] = (d[k] || 0) + Math.floor(changes[k]);
+    saveJSON(dayKey(), d);
+    renderDaySummary();
+  }
+  function renderDaySummary() {
+    const d = getDay();
+    const g = $('sumGrid');
+    const m = s => `${Math.floor(s / 60)}분`;
+    const cell = (label, value, sub, warn) => {
+      const c = el('div', 'stat' + (warn ? ' warn' : ''));
+      c.append(el('div', 'stat-label', label), el('div', 'stat-value', value));
+      if (sub) c.appendChild(el('div', 'stat-sub', sub));
+      return c;
+    };
+    const checks = d.ok + d.distract;
+    const focusCell = cell('전체 집중', fmtHM(totalFocusSeconds), `끝낸 업무 ${d.sessions}건`);
+    focusCell.querySelector('.stat-value').id = 'sumFocus';
+    g.innerHTML = '';
+    g.append(
+      focusCell,
+      cell('돌발업무', `${d.errandN}건`, m(d.errandSec)),
+      cell('식사·미팅·휴식', fmtHM(d.mealSec + d.meetingSec + d.restSec), `식사 ${m(d.mealSec)} · 미팅 ${m(d.meetingSec)} · 휴식 ${m(d.restSec)}`),
+      cell('체크인 집중', `${d.ok} / ${checks}`, checks ? `집중 비율 ${Math.round(d.ok * 100 / checks)}%` : '아직 체크인 없음'),
+      cell('딴짓', `${d.distract}회`, d.distract >= 3 ? '오늘은 좀 많아요' : '', d.distract >= 3),
+      cell('검토 생략', `${d.revSkip}건`, `검토 완료 ${d.revDone}건`, d.revSkip > 0)
+    );
+    $('sumDate').textContent = workDateKey().slice(5).replace('-', '.');
+  }
+  function daySummaryText() {
+    const d = getDay();
+    const m = s => `${Math.floor(s / 60)}분`;
+    return `\n오늘 요약\n`
+      + `  전체 집중 ${fmt(totalFocusSeconds)} · 끝낸 업무 ${d.sessions}건\n`
+      + `  돌발업무 ${d.errandN}건 ${m(d.errandSec)}\n`
+      + `  식사 ${m(d.mealSec)} · 미팅 ${m(d.meetingSec)} · 휴식 ${m(d.restSec)}\n`
+      + `  체크인 집중 ${d.ok}회 · 딴짓 ${d.distract}회\n`
+      + `  검토 완료 ${d.revDone}건 · 검토 생략 ${d.revSkip}건\n`;
+  }
+
+  // ══ 진행 중 세션 저장·복원 (새로고침·창 닫힘 대비) ══
+  const RESUME_GAP = 10 * 60 * 1000;   // 마지막 저장 후 10분 넘게 닫혀 있었으면 일시정지로 복원
+  function sessKey() { return userKey('focus_session'); }
+  function saveSession() {
+    if (!authUser.username || mode === 'idle') return;
+    saveJSON(sessKey(), {
+      mode, task: $('taskInput').value, client: $('clientInput').value, todoIdx: currentTodoIdx,
+      mainSeconds, mainSecondsBase, subSeconds, subSecondsBase, errandSeconds, errandSecondsBase,
+      segmentStart, nextCheckin, errandName: currentErrandName, errandClient: currentErrandClient,
+      prevTotal: window._prevTotalFocus || 0, savedAt: Date.now(), workDate: workDateKey()
+    });
+  }
+  function clearSession() { try { localStorage.removeItem(sessKey()); } catch(e) {} }
+
+  function restoreSession() {
+    const s = loadJSON(sessKey(), null);
+    if (!s || !s.mode || s.mode === 'idle' || mode !== 'idle') return;
+    if (s.workDate !== workDateKey()) {
+      addRecord('focus', s.client, s.task, s.mainSeconds, s.workDate);
+      clearSession();
+      toast('지난 근무일에 끝내지 않은 집중 업무는 마지막 기록 시점까지로 정리했어요');
+      return;
+    }
+    mainSeconds = s.mainSeconds || 0; mainSecondsBase = s.mainSecondsBase || 0;
+    subSeconds = s.subSeconds || 0; subSecondsBase = s.subSecondsBase || 0;
+    errandSeconds = s.errandSeconds || 0; errandSecondsBase = s.errandSecondsBase || 0;
+    segmentStart = s.segmentStart || null;
+    nextCheckin = s.nextCheckin || INTERVAL;
+    currentErrandName = s.errandName || '';
+    currentErrandClient = s.errandClient || '';
+    window._prevTotalFocus = s.prevTotal || 0;
+    $('taskInput').value = s.task || '';
+    $('clientInput').value = s.client || '';
+    currentTodoIdx = typeof s.todoIdx === 'number' ? s.todoIdx : -1;
+    isRunning = true;
+    mode = s.mode;
+
+    if (mode !== 'paused' && Date.now() - s.savedAt > RESUME_GAP) {
+      const at = new Date(s.savedAt);
+      const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+      if (INTERRUPTS.includes(mode)) { endInterrupt(mode, subSeconds); subSeconds = 0; currentErrandName = ''; currentErrandClient = ''; }
+      mode = 'paused';
+      segmentStart = null;
+      mainSecondsBase = mainSeconds;
+      addLog('system', `⏸ 창이 닫혀 있어서 ${hm} 기준으로 일시정지 (집중 ${Math.floor(mainSeconds/60)}분)`);
+      toast('창이 닫혀 있던 시간은 빼고, 일시정지 상태로 불러왔어요');
+    } else if (mode !== 'paused') {
+      clearInterval(ticker);
+      ticker = setInterval(tick, 1000);
+      tick();
+      toast('진행 중이던 집중 업무를 이어서 불러왔어요');
+    } else {
+      toast('일시정지해 둔 집중 업무를 불러왔어요');
+    }
+    totalFocusSeconds = window._prevTotalFocus + mainSeconds + errandSeconds;
+    $('totalFocusDisplay').textContent = fmt(totalFocusSeconds);
+    updateTodoUI();
+    updateUI();
+  }
+
+  // 중단 하나가 끝날 때 요약·거래처 기록에 반영
+  function endInterrupt(type, sec) {
+    if (type === 'errand') {
+      bumpDay({ errandN: 1, errandSec: sec });
+      addRecord('errand', currentErrandClient, currentErrandName || '돌발업무', sec);
+    } else {
+      bumpDay({ [type + 'Sec']: sec });
+    }
+  }
 
   // ══ 집중 타이머 UI ═════════════════════════════════
   function updateUI() {
@@ -1518,6 +1888,8 @@
     ['btnErrand', 'btnMeal', 'btnMeeting', 'btnRest'].forEach(id => $(id).disabled = mode !== 'focus');
     $('returnRow').classList.toggle('show', isInterrupt);
     $('taskInput').disabled = mode !== 'idle';
+    $('clientInput').disabled = mode !== 'idle';
+    saveSession();
   }
 
   function handleMainBtn() {
@@ -1572,6 +1944,7 @@
   function startInterrupt(type) {
     if (type === 'errand') {
       $('errandInput').value = '';
+      $('errandClientInput').value = '';
       $('errandOverlay').classList.add('show');
       setTimeout(() => $('errandInput').focus(), 250);
       return;
@@ -1581,6 +1954,7 @@
   function confirmErrand() {
     const name = $('errandInput').value.trim();
     $('errandOverlay').classList.remove('show');
+    currentErrandClient = $('errandClientInput').value.trim();
     applyInterrupt('errand', name);
   }
   function cancelErrand() { $('errandOverlay').classList.remove('show'); }
@@ -1601,6 +1975,8 @@
 
   function returnToMain() {
     const type = mode;
+    if (!INTERRUPTS.includes(type)) return;
+    endInterrupt(type, subSeconds);
     const elapsed = Math.floor(subSeconds / 60);
     const labels = { errand: `📋 돌발업무 종료${currentErrandName ? ` (${currentErrandName})` : ''} — ${elapsed}분`, meal: `🍱 식사 종료 — ${elapsed}분`, meeting: `🤝 미팅 종료 — ${elapsed}분`, rest: `☕ 휴식 종료 — ${elapsed}분` };
     addLog('return', labels[type] || `종료 — ${elapsed}분`);
@@ -1609,6 +1985,7 @@
     mainSecondsBase = mainSeconds;
     segmentStart = Date.now();
     currentErrandName = '';
+    currentErrandClient = '';
     clearInterval(ticker);
     ticker = setInterval(tick, 1000);
     addLog('system', '▶ 집중 업무 재개');
@@ -1638,16 +2015,19 @@
     $('timerDisplay').textContent = fmt(isInterrupt ? subSeconds : mainSeconds);
     totalFocusSeconds = (window._prevTotalFocus || 0) + mainSeconds + errandSeconds;
     $('totalFocusDisplay').textContent = fmt(totalFocusSeconds);
+    const sf = $('sumFocus'); if (sf) sf.textContent = fmtHM(totalFocusSeconds);
     if ((mainSeconds + errandSeconds) % 30 === 0) saveTotalFocus();
+    if (Math.floor(Date.now() / 1000) % 10 === 0) saveSession();
     lastTickTime = Date.now();
   }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       if (isRunning && mode !== 'paused' && mode !== 'idle') { tick(); saveTotalFocus(); }
+      capStaleMulti();
       updateMultiTimes();
       renderToday();
-    }
+    } else if (isRunning) saveSession();
     lastTickTime = Date.now();
   });
 
@@ -1664,6 +2044,7 @@
     $('checkinOverlay').classList.remove('show');
     if (focused) addLog('focus', `✅ 집중 중${note ? ` — ${note}` : ''}`);
     else addLog('distract', `😅 딴짓${note ? ` — ${note}` : ''}`);
+    bumpDay(focused ? { ok: 1 } : { distract: 1 });
   }
 
   // ── 검토 ──
@@ -1699,17 +2080,23 @@
     $('finishBtn').disabled = true;
   }
 
+  function closeReview() { $('reviewOverlay').classList.remove('show'); }
+
   function showErrandReview() {
     buildChecklist(['요청한 내용을 정확히 처리했나요?', '관련 서류나 메모를 남겼나요?', '추가 후속 조치가 필요한 건 없나요?']);
+    $('reviewOverlay').querySelector('.popup-kicker').textContent = '돌발업무 검토';
+    $('reviewQuestion').textContent = '복귀하기 전에 검토해요';
     $('finishBtn').textContent = '검토 완료 · 복귀';
     $('finishBtn').onclick = () => {
       $('reviewOverlay').classList.remove('show');
       addLog('review', '🔍 돌발업무 검토 완료');
+      bumpDay({ revDone: 1 });
       returnToMain();
     };
     document.querySelector('#reviewOverlay .popup-btn.neutral').textContent = '그냥 복귀';
     document.querySelector('#reviewOverlay .popup-btn.neutral').onclick = () => {
       $('reviewOverlay').classList.remove('show');
+      bumpDay({ revSkip: 1 });
       returnToMain();
     };
     $('reviewOverlay').classList.add('show');
@@ -1717,6 +2104,8 @@
 
   function showReview() {
     buildChecklist(REVIEW_ITEMS);
+    $('reviewOverlay').querySelector('.popup-kicker').textContent = '검토';
+    $('reviewQuestion').textContent = '끝내기 전에 검토해요';
     $('finishBtn').textContent = '검토 완료 · 종료';
     $('finishBtn').onclick = finishSession;
     document.querySelector('#reviewOverlay .popup-btn.neutral').textContent = '그냥 종료';
@@ -1737,6 +2126,9 @@
   function doStop(reviewed) {
     clearInterval(ticker);
     addLog('system', `⏹ 업무 종료 ${reviewed ? '(검토완료)' : '(검토생략)'} — 집중 총 ${Math.floor(mainSeconds/60)}분`);
+    addRecord('focus', $('clientInput').value, $('taskInput').value, mainSeconds);
+    bumpDay({ sessions: 1, [reviewed ? 'revDone' : 'revSkip']: 1 });
+    clearSession();
     mode = 'idle';
     isRunning = false;
     mainSeconds = 0; subSeconds = 0; errandSeconds = 0;
@@ -1746,6 +2138,8 @@
     saveTotalFocus();
     $('progressBar').style.width = '0%';
     markTodoDone();
+    $('clientInput').value = '';
+    renderDaySummary();
     updateTodoUI();
     updateUI();
   }
@@ -1819,7 +2213,7 @@
   function loadTotalFocusFromSheet() {
     sheetRequest({ action: 'getTotalFocus' })
       .then(data => {
-        if (!data.success) return;
+        if (!data.success || isRunning) return;   // 복원된 세션이 있으면 그 기준값을 유지 (이중 집계 방지)
         const now = new Date();
         const resetTime = new Date(now); resetTime.setHours(3, 0, 0, 0);
         const savedDate = localStorage.getItem(TOTAL_DATE_KEY) ? new Date(localStorage.getItem(TOTAL_DATE_KEY)) : null;
@@ -1829,22 +2223,26 @@
         $('totalFocusDisplay').textContent = fmt(totalFocusSeconds);
         localStorage.setItem(TOTAL_KEY, totalFocusSeconds);
         localStorage.setItem(TOTAL_DATE_KEY, new Date().toISOString());
+        renderDaySummary();
       })
       .catch(e => console.log('집중시간 불러오기 오류:', e));
   }
 
-  // 새벽 3시: 하루 리셋
+  // 새벽 3시(근무일 바뀜): 하루 리셋 — 절전에서 깨어난 경우도 잡도록 날짜 비교로 판단
+  let lastWorkDay = workDateKey();
   setInterval(() => {
-    const now = new Date();
     renderToday();
-    if (now.getHours() === 3 && now.getMinutes() === 0) {
-      totalFocusSeconds = 0; errandSeconds = 0; window._prevTotalFocus = 0;
+    const wd = workDateKey();
+    if (wd !== lastWorkDay) {
+      lastWorkDay = wd;
+      totalFocusSeconds = 0; errandSeconds = 0; errandSecondsBase = 0; window._prevTotalFocus = 0;
       saveTotalFocus();
       $('totalFocusDisplay').textContent = fmt(0);
       $('logList').innerHTML = '<li class="log-empty">업무 기록이 여기에 쌓입니다</li>';
       sheetPost({ action: 'clearLogs' });
-      renderVerse(); renderDeadline();
+      renderVerse(); renderDeadline(); renderDaySummary(); renderClientReport();
     }
+    capStaleMulti();
   }, 60000);
 
   // ══ 메일 보내기 ════════════════════════════════════
@@ -1857,6 +2255,7 @@
     let body = `[업무일지] ${today}\n`;
     const memo = $('memoInput').value.trim();
     if (memo) body += `\n메모\n${memo.split('\n').map(l => '  ' + l).join('\n')}\n`;
+    body += daySummaryText();
     body += `\n주요 업무: ${task}\n━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
     const rows = [];
     items.forEach(li => rows.push(`${li.querySelector('.log-time').textContent}  ${li.querySelector('.log-text').textContent}`));
@@ -1878,6 +2277,7 @@
     if (e.key === 'Escape') {
       if ($('settingsOverlay').classList.contains('show')) closeSettings();
       if ($('errandOverlay').classList.contains('show')) cancelErrand();
+      if ($('reviewOverlay').classList.contains('show')) closeReview();
       return;
     }
     if (e.key !== 'Enter' || !e.target.classList.contains('todo-input')) return;
