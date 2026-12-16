@@ -186,8 +186,34 @@
 
   /* ── 할 일 ─────────────────────── */
   .todo-list { display: grid; gap: 6px; }
-  .todo-item { display: grid; grid-template-columns: 18px minmax(0,1fr) auto auto; align-items: center; gap: 6px; }
-  .todo-num { font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+  .todo-item { display: grid; grid-template-columns: 18px 30px minmax(0,1fr) auto auto; align-items: center; gap: 6px; border-radius: 8px; }
+  .todo-num { font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
+  /* 드래그 손잡이 */
+  .todo-handle {
+    width: 18px; height: 28px; display: flex; align-items: center; justify-content: center;
+    color: var(--ink-3); cursor: grab; touch-action: none; user-select: none; border-radius: 4px;
+    font-size: 14px; line-height: 1; letter-spacing: -2px;
+  }
+  .todo-handle:hover { color: var(--ink); background: var(--sheet-2); }
+  .todo-item.dragging { background: var(--sheet); box-shadow: var(--shadow); outline: 1px solid var(--accent); position: relative; z-index: 5; }
+  .todo-item.dragging .todo-handle { cursor: grabbing; color: var(--accent); }
+  body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+  /* 메인업무 (맨 위 한 칸) */
+  .todo-item.main {
+    padding: 8px 6px 8px 0; margin-bottom: 2px;
+    background: var(--accent-soft); border: 1px solid var(--accent);
+  }
+  .todo-item.main .todo-num {
+    font-family: var(--f-body); font-size: 11px; font-weight: 700; color: var(--accent);
+  }
+  .todo-item.main .todo-input { font-size: 16px; font-weight: 600; border-bottom-color: transparent; }
+  .todo-item.main .todo-input.done { font-weight: 500; }
+  .todo-divider {
+    display: flex; align-items: center; gap: 8px; margin: 6px 0 0;
+    font-size: 11px; font-weight: 600; color: var(--ink-3);
+  }
+  .todo-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .todo-hint { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
   .todo-input {
     width: 100%; background: transparent; border: 1px solid transparent; border-bottom-color: var(--line);
     border-radius: 6px; padding: 7px 8px; font-size: 14px; color: var(--ink); outline: none;
@@ -573,6 +599,7 @@
         <button class="mini-btn" id="todoAddBtn" type="button" onclick="addTodoRow()">+ 추가</button>
       </div>
       <div class="todo-list" id="todoList"></div>
+      <p class="todo-hint">⠿ 손잡이를 끌어 순서를 바꿉니다. 맨 위 칸이 오늘의 메인업무예요.</p>
     </article>
 
     <article class="panel" id="todoistPanel">
@@ -1075,6 +1102,8 @@
     } catch(e) {}
   });
 
+  const LOGIN_KEEP_MS = 30 * 24 * 60 * 60 * 1000;   // 로그인 유지 30일
+
   function doLogin() {
     const username = $('loginId').value.trim();
     const password = $('loginPw').value;
@@ -1095,7 +1124,7 @@
         authUser = { username, password, name: res.name, email: res.email, ccEmail: res.ccEmail || '' };
         localStorage.setItem('auth_user', JSON.stringify({
           username, password, name: res.name, email: res.email, ccEmail: res.ccEmail || '',
-          expires: Date.now() + 24 * 60 * 60 * 1000
+          expires: Date.now() + LOGIN_KEEP_MS
         }));
         btn.disabled = false; btn.textContent = '로그인';
         onLoggedIn();
@@ -1152,7 +1181,7 @@
         authUser = { username, password, name, email, ccEmail: '' };
         localStorage.setItem('auth_user', JSON.stringify({
           username, password, name, email,
-          expires: Date.now() + 24 * 60 * 60 * 1000
+          expires: Date.now() + LOGIN_KEEP_MS
         }));
         onLoggedIn();
       } else {
@@ -1195,18 +1224,73 @@
   // ══ 할 일 목록 ═════════════════════════════════════
   function makeTodoRow(text = '', done = false) {
     const div = el('div', 'todo-item');
-    div.innerHTML = '<span class="todo-num"></span><input class="todo-input" type="text" placeholder="할 일 입력" aria-label="할 일"><button class="todo-pick-btn" type="button" title="집중할 업무로 올리기">집중</button><button class="todo-del-btn" type="button" title="삭제" aria-label="삭제">✕</button>';
+    div.innerHTML = '<span class="todo-handle" title="끌어서 순서 바꾸기" aria-label="순서 바꾸기">⠿</span><span class="todo-num"></span><input class="todo-input" type="text" placeholder="할 일 입력" aria-label="할 일"><button class="todo-pick-btn" type="button" title="집중할 업무로 올리기">집중</button><button class="todo-del-btn" type="button" title="삭제" aria-label="삭제">✕</button>';
     const inp = div.querySelector('.todo-input');
     inp.value = text;
     if (done) inp.classList.add('done');
+    div.querySelector('.todo-handle').addEventListener('pointerdown', startTodoDrag);
     div.querySelector('.todo-pick-btn').addEventListener('click', e => pickTodoByEl(e.currentTarget));
     div.querySelector('.todo-del-btn').addEventListener('click', e => delTodoRow(e.currentTarget));
     return div;
   }
+  // 맨 위 = 메인업무, 나머지 = 우선순위 1, 2, 3...
   function renumberTodos() {
-    const items = document.querySelectorAll('#todoList .todo-item');
-    items.forEach((it, i) => it.querySelector('.todo-num').textContent = i + 1);
+    const list = $('todoList');
+    const items = Array.from(list.querySelectorAll('.todo-item'));
+    items.forEach((it, i) => {
+      const isMain = i === 0;
+      it.classList.toggle('main', isMain);
+      it.querySelector('.todo-num').textContent = isMain ? '메인' : i;
+      it.querySelector('.todo-input').placeholder = isMain ? '오늘 가장 중요한 일 하나' : '다음 우선순위 업무';
+    });
+    let divider = list.querySelector('.todo-divider');
+    if (!divider) divider = el('div', 'todo-divider', '그 다음 우선순위');
+    if (items.length > 1) items[0].after(divider); else divider.remove();
     todoCount = items.length;
+  }
+
+  // ── 드래그로 순서 바꾸기 (마우스·터치 공통, 손잡이를 잡고 끈다) ──
+  let dragRow = null;
+  function startTodoDrag(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    dragRow = handle.closest('.todo-item');
+    const items = Array.from(document.querySelectorAll('#todoList .todo-item'));
+    const currentRow = currentTodoIdx >= 0 ? items[currentTodoIdx] : null;
+    const beforeOrder = items.slice();
+    dragRow.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch(_) {}
+
+    const onMove = ev => {
+      const list = $('todoList');
+      const others = Array.from(list.querySelectorAll('.todo-item')).filter(r => r !== dragRow);
+      let target = null;
+      for (const r of others) {
+        const b = r.getBoundingClientRect();
+        if (ev.clientY < b.top + b.height / 2) { target = r; break; }
+      }
+      if (target) { if (dragRow.nextElementSibling !== target) list.insertBefore(dragRow, target); }
+      else if (others.length && others[others.length - 1].nextElementSibling !== dragRow) others[others.length - 1].after(dragRow);
+      renumberTodos();
+    };
+    const onUp = () => {
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      dragRow.classList.remove('dragging');
+      document.body.classList.remove('is-dragging');
+      const after = Array.from(document.querySelectorAll('#todoList .todo-item'));
+      if (currentRow) currentTodoIdx = after.indexOf(currentRow);
+      const moved = after.some((r, i) => r !== beforeOrder[i]);
+      dragRow = null;
+      renumberTodos();
+      if (moved) { saveTodoState(); saveSession(); }
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
   }
   function resetTodoRows(n = 5) {
     const list = $('todoList');
@@ -1339,19 +1423,22 @@
     if (authUser.username && localStorage.getItem('focus_todos')) loadFromFocusApp();
   }, 1000);
 
+  // 끝낸 업무는 완료 표시 후 맨 아래로 내림 → 다음 우선순위가 자동으로 메인 자리에 올라옴
   function markTodoDone() {
-    const items = Array.from(document.querySelectorAll('#todoList .todo-item'));
+    let items = Array.from(document.querySelectorAll('#todoList .todo-item'));
     if (currentTodoIdx >= 0 && currentTodoIdx < items.length) {
-      const doneInput = items[currentTodoIdx].querySelector('.todo-input');
+      const doneRow = items[currentTodoIdx];
+      const doneInput = doneRow.querySelector('.todo-input');
       if (doneInput) doneInput.classList.add('done');
+      $('todoList').appendChild(doneRow);
+      renumberTodos();
+      items = Array.from(document.querySelectorAll('#todoList .todo-item'));
     }
-    let next = currentTodoIdx + 1;
-    while (next < items.length) {
-      const ni = items[next].querySelector('.todo-input');
-      if (ni && ni.value.trim() && !ni.classList.contains('done')) break;
-      next++;
-    }
-    if (next < items.length) {
+    const next = items.findIndex(it => {
+      const ni = it.querySelector('.todo-input');
+      return ni && ni.value.trim() && !ni.classList.contains('done');
+    });
+    if (next >= 0) {
       currentTodoIdx = next;
       $('taskInput').value = items[next].querySelector('.todo-input').value.trim();
     } else {
